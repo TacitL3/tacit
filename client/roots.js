@@ -2,7 +2,7 @@
 //
 //   blocksRoot  SHA3-256 Merkle root of the block hashes in a batch
 //   stateRoot   SHA3-256 of two running fingerprints and two counters after the batch's last block:
-//                 outputs    every one-time address and amount commitment ever created, in order
+//                 outputs    every one-time address, amount commitment and asset tag ever created, in order
 //                 keyImages  every key image ever spent, in order
 //
 // Each fingerprint is a hash chain: next = SHA3-256(previous ‖ item). Nobody can rewrite, drop or reorder
@@ -13,7 +13,7 @@ import { bytesToHex, hexToBytes, concatBytes, utf8ToBytes } from '@noble/hashes/
 const h = (b) => bytesToHex(sha3_256(b));
 const u64 = (n) => { const o = new Uint8Array(8); let x = BigInt(n); for (let i = 7; i >= 0; i--) { o[i] = Number(x & 255n); x >>= 8n; } return o; };
 export const genesisAcc = () => ({ out: h(utf8ToBytes('tacit/outputs')), ki: h(utf8ToBytes('tacit/key-images')), nOut: 0, nKi: 0 });
-export const outLeaf = (o) => o.P + o.C;                                  // 64 bytes as hex
+export const outLeaf = (o) => o.P + o.C + (o.a ? Number(o.a).toString(16).padStart(2, '0') : '');   // 64 bytes as hex, plus one asset byte when the output is not TACIT
 // returns a new accumulator after appending outputs (hex P‖C) and key images (hex), in order
 export function apply(acc, outs, kis) {
   let out = acc.out, ki = acc.ki;

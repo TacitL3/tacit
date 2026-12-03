@@ -9,7 +9,7 @@
   "scripts": {
     "start": "node server/index.js",
     "dev": "node _dev/dev.mjs",
-    "test": "node test/crypto.test.js && node test/roots.test.js && node test/e2e-settle.mjs",
+    "test": "node test/crypto.test.js && node test/dex.test.js && node test/roots.test.js && node test/e2e-settle.mjs",
     "test:contracts": "cd contracts && forge test"
   },
   "dependencies": {

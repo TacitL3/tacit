@@ -107,34 +107,55 @@ export function mlsagVerify(msg, ring, sig, Cpseudo) {
 }
 
 // ---------- full private transaction ----------
-// ins: [{ v, mask, x, gidx, P, C, decoys:[{gidx,P,C} x15] }], outs: [{ address, v }], fee: bigint
-export function buildTx(ins, outs, fee) {
-  const r = rand(), R = ph(mul(G, r)), made = outs.map((o, i) => makeOutput(o.address, o.v, i, r));
-  const tin = BigInt(ins.reduce((a, i) => a + BigInt(i.v), 0n)), tout = made.reduce((a, m) => a + m.v, 0n) + BigInt(fee);
-  if (tin !== tout) throw 'inputs do not balance outputs + fee';
-  const outMask = made.reduce((a, m) => mod(a + m.mask), 0n), pm = ins.map((_, k) => k < ins.length - 1 ? rand() : 0n);
-  pm[ins.length - 1] = mod(outMask - pm.slice(0, -1).reduce((a, b) => mod(a + b), 0n));
+// Assets: every output carries a public asset tag (a; 0 = TACIT, left out). A ring only holds outputs of one asset, and
+// amounts must balance asset by asset. Who paid, who was paid and how much stay sealed whatever the asset.
+// Swaps: a transaction may hand a public amount of one asset to a pool (swap.amt of swap.from). The block pays the
+// result to the one-time key swap.P, which only the trader can recognise. The pool sees the size of the trade, never the trader.
+const AS = (x) => Number(x.a || 0), badTag = (x) => x.a !== undefined && !(Number.isInteger(x.a) && x.a > 0 && x.a < 256);
+export const SWAP_FEE_BPS = 30n;
+// constant product, fee stays in the pool
+export const swapOut = (rin, rout, amt) => { const x = BigInt(amt) * (10000n - SWAP_FEE_BPS) / 10000n; return BigInt(rout) * x / (BigInt(rin) + x); };
+// ins: [{ v, mask, x, a?, gidx, P, C, decoys:[{gidx,P,C} x15] }], outs: [{ address, v, a? }], fee: bigint (always TACIT)
+// swap: { pool, from, amt, min, address } pays the result of the swap to a one-time key of address
+export function buildTx(ins, outs, fee, swap) {
+  const r = rand(), R = ph(mul(G, r)), made = outs.map((o, i) => { const m = makeOutput(o.address, o.v, i, r); m.a = AS(o); if (m.a) m.o.a = m.a; return m; });
+  const pm = ins.map(() => 0n), assets = [...new Set([...ins.map(AS), ...made.map((m) => m.a)])];
+  for (const a of assets) {
+    const ii = ins.map((x, k) => [x, k]).filter(([x]) => AS(x) === a), oo = made.filter((m) => m.a === a);
+    const tin = ii.reduce((s, [x]) => s + BigInt(x.v), 0n), tout = oo.reduce((s, m) => s + m.v, 0n) + (a === 0 ? BigInt(fee) : 0n) + (swap && Number(swap.from) === a ? BigInt(swap.amt) : 0n);
+    if (!ii.length || tin !== tout) throw 'inputs do not balance outputs + fee';
+    let acc = 0n; const outMask = oo.reduce((s, m) => mod(s + m.mask), 0n);
+    ii.forEach(([, k], j) => { pm[k] = j < ii.length - 1 ? rand() : mod(outMask - acc); acc = mod(acc + pm[k]); });
+  }
   const prepared = ins.map((inp, k) => { const ring = [...inp.decoys], s = Math.floor(Math.random() * RING); ring.splice(s, 0, { gidx: inp.gidx, P: inp.P, C: inp.C });
-    return { ring, s, x: inp.x, z: mod(inp.mask - pm[k]), pseudo: commit(pm[k], inp.v) }; });
-  const prefix = { v: 1, R, fee: String(fee), vin: prepared.map((p) => ({ ring: p.ring.map((m) => m.gidx), pseudo: ph(p.pseudo) })), vout: made.map((m) => m.o) };
+    return { ring, s, x: inp.x, z: mod(inp.mask - pm[k]), pseudo: commit(pm[k], inp.v), a: AS(inp) }; });
+  const prefix = { v: 1, R, fee: String(fee), vin: prepared.map((p) => ({ ring: p.ring.map((m) => m.gidx), pseudo: ph(p.pseudo), ...(p.a ? { a: p.a } : {}) })), vout: made.map((m) => m.o) };
+  if (swap) prefix.swap = { pool: Number(swap.pool), from: Number(swap.from), amt: String(swap.amt), min: String(swap.min), P: makeOutput(swap.address, 0, outs.length, r, true).o.P };
   const msg = txhash(prefix);
   prefix.vin.forEach((v, k) => { const p = prepared[k]; v.sig = mlsagSign(msg, p.ring, p.s, p.x, p.z, p.pseudo); v.ki = v.sig.I; });
   prefix.vout.forEach((o, i) => { o.rp = rangeProve(made[i].v, made[i].mask, msg); });
   return prefix;
 }
-// verify against chain lookups: getOut(gidx) -> {P,C}, spent(ki) -> bool
+// verify against chain lookups: getOut(gidx) -> {P,C,a?}, spent(ki) -> bool
 export function verifyTx(tx, getOut, spent) {
-  if (!tx || tx.v !== 1 || !Array.isArray(tx.vin) || !Array.isArray(tx.vout) || !tx.vin.length || !tx.vout.length || tx.vin.length > 8 || tx.vout.length > 8) return 'malformed';
-  const fee = BigInt(tx.fee); if (fee < 0n) return 'bad fee';
-  const prefix = { v: 1, R: tx.R, fee: tx.fee, vin: tx.vin.map((v) => ({ ring: v.ring, pseudo: v.pseudo })), vout: tx.vout.map(({ rp, ...o }) => o) }, msg = txhash(prefix);
-  const seen = new Set(); let sumIn = Z, sumOut = Z;
+  if (!tx || tx.v !== 1 || !Array.isArray(tx.vin) || !Array.isArray(tx.vout) || !tx.vin.length || (!tx.vout.length && !tx.swap) || tx.vin.length > 8 || tx.vout.length > 8) return 'malformed';
+  if (tx.vin.some((v) => !v || badTag(v)) || tx.vout.some((o) => !o || badTag(o))) return 'malformed';
+  let fee; try { fee = BigInt(tx.fee); } catch { return 'bad fee'; } if (fee < 0n) return 'bad fee';
+  const sw = tx.swap; let swAmt = 0n;
+  if (sw !== undefined) { if (!sw || !Number.isInteger(sw.pool) || !Number.isInteger(sw.from) || sw.from < 0 || sw.from > 255 || !/^\d{1,15}$/.test(sw.amt) || !/^\d{1,15}$/.test(sw.min)) return 'bad swap';
+    swAmt = BigInt(sw.amt); if (swAmt <= 0n || swAmt >= 1n << BigInt(BITS)) return 'bad swap'; try { pt(sw.P); } catch { return 'bad swap'; } }
+  const prefix = { v: 1, R: tx.R, fee: tx.fee, vin: tx.vin.map((v) => ({ ring: v.ring, pseudo: v.pseudo, ...(v.a ? { a: v.a } : {}) })), vout: tx.vout.map(({ rp, ...o }) => o), ...(sw ? { swap: sw } : {}) }, msg = txhash(prefix);
+  const seen = new Set(), sumIn = new Map(), sumOut = new Map(), add = (m, a, p) => m.set(a, (m.get(a) || Z).add(p));
   for (const v of tx.vin) {
     if (!Array.isArray(v.ring) || v.ring.length !== RING || new Set(v.ring).size !== RING) return 'ring must be 16 distinct outputs';
     const ring = v.ring.map((g) => getOut(g)); if (ring.some((m) => !m)) return 'ring member not found';
-    if (v.ki !== v.sig.I || seen.has(v.ki) || spent(v.ki)) return 'key image already spent'; seen.add(v.ki);
-    const Cp = pt(v.pseudo); if (!mlsagVerify(msg, ring, v.sig, Cp)) return 'ring signature invalid'; sumIn = sumIn.add(Cp);
+    if (ring.some((m) => AS(m) !== AS(v))) return 'ring members must be the same asset as the input';
+    if (!v.sig || v.ki !== v.sig.I || seen.has(v.ki) || spent(v.ki)) return 'key image already spent'; seen.add(v.ki);
+    const Cp = pt(v.pseudo); if (!mlsagVerify(msg, ring, v.sig, Cp)) return 'ring signature invalid'; add(sumIn, AS(v), Cp);
   }
-  for (const o of tx.vout) { if (!rangeVerify(o.C, o.rp, msg)) return 'range proof invalid'; sumOut = sumOut.add(pt(o.C)); }
-  if (!sumIn.equals(sumOut.add(mul(H, fee)))) return 'amounts do not balance';
+  for (const o of tx.vout) { if (!rangeVerify(o.C, o.rp, msg)) return 'range proof invalid'; add(sumOut, AS(o), pt(o.C)); }
+  const assets = new Set([0, ...sumIn.keys(), ...sumOut.keys()]); if (sw) assets.add(sw.from);
+  for (const a of assets) { const open = (a === 0 ? fee : 0n) + (sw && sw.from === a ? swAmt : 0n);
+    if (!(sumIn.get(a) || Z).equals((sumOut.get(a) || Z).add(mul(H, open)))) return 'amounts do not balance'; }
   return null;
 }

@@ -9,8 +9,8 @@
     <button class="btn stamp" id="mk">create wallet</button><label style="margin-top:28px">or restore from a 64-character seed</label><div class="row" style="flex-wrap:nowrap"><input id="seedIn" placeholder="seed" autocomplete="off"><button class="btn" id="rs">restore</button></div></div>
   <div id="app" hidden>
     <div class="grid2"><div class="card"><div class="hd"><span>balance</span><span id="sync" class="dim">syncing…</span></div><div class="pd">
-      <div class="bal"><span id="bal">0</span> <span class="dim" style="font:700 14px var(--type);letter-spacing:.1em">TACIT</span></div><div class="dim" id="pend" style="font-size:13px;min-height:20px"></div>
-      <div class="row" style="margin-top:16px"><button class="btn solid" id="drip">faucet · 25 TACIT</button><button class="btn" id="rescan">rescan</button></div></div></div>
+      <div class="bal"><span id="bal">0</span> <span class="dim" style="font:700 14px var(--type);letter-spacing:.1em">TACIT</span></div><div class="dim" id="pend" style="font-size:13px;min-height:20px"></div><div class="row" id="others" style="gap:8px;margin-top:6px"></div>
+      <div class="row" style="margin-top:16px"><button class="btn solid" id="drip">faucet · 25 TACIT</button><a class="btn" href="/dex">swap privately</a><button class="btn" id="rescan">rescan</button></div></div></div>
     <div class="card"><div class="hd"><span>receive</span><span>share this address</span></div><div class="pd">
       <div class="addr" id="a1"><code></code><span class="tag r">copy</span></div>
       <p class="dim" style="font-size:13.5px;margin-top:12px">Sharing it reveals nothing. Every payment to it lands on a different one-time address that only this wallet can recognise.</p></div></div></div>
@@ -22,7 +22,7 @@
   </div>
 </main>
 <script type="module">
-import { chrome, $, api, tct, short, toast, copy } from '/common.js'; import * as K from '/rct.js'; chrome();
+import { chrome, $, api, tct, short, toast, copy, SYM } from '/common.js'; import * as K from '/rct.js'; chrome();
 let FEE = 10_000n, MAT = 1, w, st, busy = false, height = 0;
 const key = () => 'tct_w_' + w.address.slice(4, 16);
 const load = () => { try { const j = JSON.parse(localStorage.getItem(key())); if (j) return { era: j.era || 0, next: j.next, outs: j.outs.map((o) => ({ ...o, v: BigInt(o.v), mask: BigInt(o.mask), x: BigInt(o.x) })) }; } catch {} return { era: null, next: 0, outs: [] }; };
@@ -32,15 +32,16 @@ function open(seed) { w = K.wallet(seed); try { localStorage.setItem('tct_seed',
 async function sync() { if (busy || !w) return; busy = true;
   try { for (;;) { const r = await api('/api/outputs?from=' + st.next + '&limit=1500'); if (r.error) throw r.error; height = r.height;
       if (st.era !== r.era || st.next > r.total) { st = { era: r.era, next: 0, outs: [] }; continue; }           // the network restarted: scan again from the start
-      for (const o of r.outs) { const m = K.scan(w, o, o.R, o.i); if (m && !st.outs.some((x) => x.g === o.g)) st.outs.push({ g: o.g, P: o.P, C: o.C, h: o.h, txid: o.txid, v: m.v, mask: m.mask, x: m.x, ki: K.keyImage(m.x, o.P) }); }
+      for (const o of r.outs) { const m = K.scan(w, o, o.R, o.i); if (m && !st.outs.some((x) => x.g === o.g)) st.outs.push({ g: o.g, a: o.a || 0, P: o.P, C: o.C, h: o.h, txid: o.txid, v: m.v, mask: m.mask, x: m.x, ki: K.keyImage(m.x, o.P) }); }
       st.next += r.outs.length; $('sync').textContent = `scanned ${st.next.toLocaleString()} of ${r.total.toLocaleString()} outputs`; if (st.next >= r.total) break; await new Promise((z) => setTimeout(z, 0)); }
     if (st.outs.length) { const { spent } = await api('/api/spent', { kis: st.outs.map((o) => o.ki) }); st.outs.forEach((o, i) => (o.spent = spent[i])); }
     persist(); render(); $('sync').textContent = `synced · height ${height.toLocaleString()}`;
   } catch (e) { $('sync').textContent = 'node unreachable, retrying'; } busy = false; }
-const unspent = () => st.outs.filter((o) => !o.spent), spendable = () => unspent().filter((o) => height - o.h >= MAT);
+const unspent = (a = 0) => st.outs.filter((o) => !o.spent && (o.a || 0) === a), spendable = () => unspent().filter((o) => height - o.h >= MAT);
 function render() { const u = unspent(), tot = u.reduce((a, o) => a + o.v, 0n), sp = spendable().reduce((a, o) => a + o.v, 0n); $('bal').textContent = tct(tot);
+  $('others').innerHTML = [1, 2].map((a) => `<span class="tag ${unspent(a).length ? 'b' : ''}">${tct(unspent(a).reduce((s, o) => s + o.v, 0n))} ${SYM[a]}</span>`).join('');
   $('pend').textContent = tot > sp ? `${tct(tot - sp)} arriving, spendable after the next block` : st.outs.some((o) => o.spent === 'pool') ? 'a payment is waiting for its block' : '';
-  $('outs').innerHTML = [...st.outs].reverse().map((o) => `<a href="/explorer#/tx/${o.txid}"><span class="${o.spent ? 'dim' : 'h'}">${tct(o.v)}</span><span class="mono-trunc">${o.P}</span><span>${o.spent ? '<span class="tag">spent</span>' : height - o.h < MAT ? '<span class="tag b">arriving</span>' : '<span class="tag g">unspent</span>'}</span></a>`).join('') || '<div class="it dim" style="grid-template-columns:1fr">nothing yet: take a faucet drip</div>'; }
+  $('outs').innerHTML = [...st.outs].reverse().map((o) => `<a href="/explorer#/tx/${o.txid}"><span class="${o.spent ? 'dim' : 'h'}">${tct(o.v)}${o.a ? ' ' + SYM[o.a] : ''}</span><span class="mono-trunc">${o.P}</span><span>${o.spent ? '<span class="tag">spent</span>' : height - o.h < MAT ? '<span class="tag b">arriving</span>' : '<span class="tag g">unspent</span>'}</span></a>`).join('') || '<div class="it dim" style="grid-template-columns:1fr">nothing yet: take a faucet drip</div>'; }
 $('mk').onclick = () => open(); $('rs').onclick = () => { const s = $('seedIn').value.trim(); if (!/^[0-9a-f]{64}$/i.test(s)) return toast('the seed is 64 hex characters', true); open(s.toLowerCase()); };
 $('rescan').onclick = () => { st = { era: null, next: 0, outs: [] }; sync(); };
 $('drip').onclick = async () => { const r = await api('/api/faucet', { address: w.address }); if (r.error) return toast(r.error, true); toast('25 TACIT on the way, privately'); setTimeout(sync, 4500); };

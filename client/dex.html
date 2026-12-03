@@ -1,0 +1,117 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>DEX · TACIT</title><link rel="icon" href="/favicon.svg"><meta name="description" content="The native private DEX on TACIT. Swap from a ring of 16 to a one-time address. The pool sees the size of the trade and never the trader. Live on testnet.">
+<meta property="og:title" content="TACIT DEX · private swaps, live on testnet"><meta property="og:description" content="Swap from a ring of 16 to a one-time address. The pool sees the trade, never the trader."><meta property="og:image" content="https://tacitl3.xyz/og.png"><meta name="twitter:card" content="summary_large_image"><meta name="twitter:site" content="@TacitL3">
+<link rel="stylesheet" href="/style.css">
+<script type="importmap">{"imports":{"@noble/curves/ed25519":"/vendor/curves/esm/ed25519.js","@noble/hashes/sha3":"/vendor/hashes/esm/sha3.js","@noble/hashes/sha512":"/vendor/hashes/esm/sha512.js","@noble/hashes/utils":"/vendor/hashes/esm/utils.js","@noble/hashes/crypto":"/vendor/hashes/esm/crypto.js","@noble/hashes/":"/vendor/hashes/esm/"}}</script>
+<style>
+.dexg{display:grid;grid-template-columns:minmax(0,460px) minmax(0,1fr);gap:22px;align-items:start}
+.leg{border:1px solid var(--line2);border-radius:14px;background:#040d0b;padding:16px 18px}
+.leg .top{display:flex;justify-content:space-between;font:500 10.5px var(--type);letter-spacing:.16em;text-transform:uppercase;color:var(--dim)}
+.leg .top b{color:var(--mu);font-weight:500;cursor:pointer}.leg .top b:hover{color:var(--ac2)}
+.leg .mid{display:flex;gap:12px;align-items:center;margin-top:8px}
+.leg input{border:0;background:none;padding:0;font:700 34px var(--display);letter-spacing:-.03em;box-shadow:none!important;min-width:0}
+.leg select{font:600 15px var(--display);background:var(--card);color:var(--tx);border:1px solid var(--line2);border-radius:99px;padding:9px 14px;outline:none;cursor:pointer;flex:none}
+.flip{display:flex;justify-content:center;margin:-9px 0;position:relative;z-index:2}
+.flip button{width:38px;height:38px;border-radius:12px;border:1px solid var(--line2);background:var(--card);color:var(--ac2);font-size:17px;cursor:pointer}.flip button:hover{border-color:var(--ac)}
+.q{margin-top:16px;font:400 13px var(--type)}.q div{display:flex;justify-content:space-between;gap:12px;padding:7px 0;color:var(--mu)}.q div span:last-child{color:var(--tx);text-align:right}
+.go{width:100%;margin-top:16px;padding:16px;font-size:16px}
+.prog{font:400 12.5px var(--type);color:var(--ac2);min-height:20px;margin-top:12px;text-align:center}
+.bals{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}
+.see{display:grid;grid-template-columns:1fr 1fr}.see>div{padding:22px}.see>div:first-child{border-right:1px solid var(--line)}
+.see h4{font:500 11px var(--type);letter-spacing:.16em;text-transform:uppercase;margin-bottom:14px}
+.see li{list-style:none;padding:9px 0;border-bottom:1px solid var(--line);font-size:14.5px;display:flex;gap:10px}.see li:last-child{border:0}.see li i{font-style:normal;flex:none;width:18px}
+.pool{display:grid;grid-template-columns:1.1fr 1fr 1fr 1fr;gap:14px;align-items:center;padding:16px 20px;border-bottom:1px solid var(--line);font:400 13px var(--type)}.pool:last-child{border:0}
+.pool b{font:700 17px var(--display);display:block}.pool span span{display:block;color:var(--dim);font-size:10.5px;letter-spacing:.14em;text-transform:uppercase;margin-bottom:3px}
+.tr{display:grid;grid-template-columns:74px 1fr auto;gap:14px;align-items:center;padding:12px 20px;border-bottom:1px solid var(--line);font:400 13px var(--type)}.tr:last-child{border:0}.tr:hover{background:rgba(80,210,193,.06)}
+.tr .a{color:var(--tx)}.tr .a em{font-style:normal;color:var(--ac2)}
+@media(max-width:980px){.dexg{grid-template-columns:1fr}}
+@media(max-width:620px){.see{grid-template-columns:1fr}.see>div:first-child{border-right:0;border-bottom:1px solid var(--line)}.pool{grid-template-columns:1fr 1fr}.leg input{font-size:28px}.tr{grid-template-columns:60px 1fr}.tr>:last-child{display:none}}
+</style></head><body>
+<main class="wrap app"><div class="pagehead"><h1>The <em>private</em> DEX</h1><span class="pill"><span class="dot"></span>live on testnet · native to the chain</span></div>
+  <div class="stats" style="margin-bottom:22px"><div><span>PRIVATE SWAPS</span><b id="sSw">0</b></div><div><span>VOLUME · TACIT</span><b id="sVol">0</b></div><div><span>POOLS</span><b id="sPo">0</b></div><div><span>TRADER SHOWN AS</span><b>1 of 16</b></div></div>
+  <div class="dexg">
+    <div>
+      <div class="card air"><div class="in"><div class="hd"><span>swap privately</span><span>ring of 16 · one-time address</span></div><div class="pd">
+        <div class="leg"><div class="top"><span>you pay</span><b id="maxB">balance 0</b></div><div class="mid"><input id="amt" type="number" min="0" step="0.000001" placeholder="0.0" autocomplete="off"><select id="fromS"></select></div></div>
+        <div class="flip"><button id="flip" aria-label="switch direction">⇅</button></div>
+        <div class="leg"><div class="top"><span>you receive</span><span id="toBal">balance 0</span></div><div class="mid"><input id="out" placeholder="0.0" readonly><select id="toS"></select></div></div>
+        <div class="q"><div><span>rate</span><span id="qRate">…</span></div><div><span>price impact</span><span id="qImp">0%</span></div><div><span>minimum received · 1% slippage</span><span id="qMin">0</span></div><div><span>fees</span><span id="qFee">0.3% to the pool · 0.01 TACIT</span></div></div>
+        <button class="btn pri go" id="go">seal &amp; swap</button>
+        <div class="prog" id="prog"></div>
+        <div class="bals" id="bals"></div>
+      </div></div></div>
+    </div>
+    <div>
+      <div class="card"><div class="hd"><span>what a swap shows the chain</span><span>and what it keeps</span></div><div class="see">
+        <div><h4 class="dim">public</h4><ul><li><i>◦</i>The pair and the size of the trade. A pool cannot price a trade it cannot see.</li><li><i>◦</i>What each pool holds.</li><li><i>◦</i>A fee of 0.01 TACIT.</li></ul></div>
+        <div><h4 class="blu">sealed</h4><ul><li><i class="ok">●</i>Who traded. The input is signed by a ring of 16, and any of them could be the trader.</li><li><i class="ok">●</i>Where the coins went. The pool pays a one-time address only your wallet can recognise.</li><li><i class="ok">●</i>What you had before and what you have left. The change is a sealed commitment.</li><li><i class="ok">●</i>Any link between two swaps by the same wallet.</li></ul></div></div></div>
+      <div class="card" style="margin-top:22px"><div class="hd"><span>pools</span><span>constant product · 0.3% stays in the pool</span></div><div id="pools"></div></div>
+    </div>
+  </div>
+  <div class="card" style="margin-top:22px"><div class="hd"><span>live swaps</span><span id="pendL">every trader is one of sixteen</span></div><div id="trades"></div></div>
+</main>
+<script type="module">
+import { chrome, $, api, tct, n, short, ago, toast } from '/common.js'; import * as K from '/rct.js'; chrome();
+const SYM = ['TACIT', 'tUSD', 'tHYPE']; let FEE = 10_000n, MAT = 1, w = null, st = { era: null, next: 0, outs: [] }, busy = false, working = false, height = 0, D = null, from = 0, to = 1;
+const U = (x) => BigInt(Math.round(+x * 1e6)), num = (v, d = 4) => (Number(v) / 1e6).toLocaleString('en-US', { maximumFractionDigits: d });
+// ---- wallet: the same keys and the same local cache as the wallet page ----
+const key = () => 'tct_w_' + w.address.slice(4, 16);
+const load = () => { try { const j = JSON.parse(localStorage.getItem(key())); if (j) return { era: j.era || 0, next: j.next, outs: j.outs.map((o) => ({ ...o, v: BigInt(o.v), mask: BigInt(o.mask), x: BigInt(o.x) })) }; } catch {} return { era: null, next: 0, outs: [] }; };
+const persist = () => { try { localStorage.setItem(key(), JSON.stringify({ era: st.era, next: st.next, outs: st.outs.map((o) => ({ ...o, v: String(o.v), mask: String(o.mask), x: String(o.x) })) })); } catch {} };
+function open(seed) { w = K.wallet(seed || undefined); try { localStorage.setItem('tct_seed', w.seed); } catch {} st = load(); sync(); paint(); }
+async function sync() { if (busy || !w) return; busy = true;
+  try { for (;;) { const r = await api('/api/outputs?from=' + st.next + '&limit=1500'); if (r.error) throw r.error; height = r.height;
+      if (st.era !== r.era || st.next > r.total) { st = { era: r.era, next: 0, outs: [] }; continue; }
+      for (const o of r.outs) { const m = K.scan(w, o, o.R, o.i); if (m && !st.outs.some((x) => x.g === o.g)) st.outs.push({ g: o.g, a: o.a || 0, P: o.P, C: o.C, h: o.h, txid: o.txid, v: m.v, mask: m.mask, x: m.x, ki: K.keyImage(m.x, o.P) }); }
+      st.next += r.outs.length; if (st.next >= r.total) break; await new Promise((z) => setTimeout(z, 0)); }
+    if (st.outs.length) { const { spent } = await api('/api/spent', { kis: st.outs.map((o) => o.ki) }); st.outs.forEach((o, i) => (o.spent = spent[i])); }
+    persist(); paint();
+  } catch (e) {} busy = false; }
+const coins = (a, ready) => st.outs.filter((o) => !o.spent && (o.a || 0) === a && (!ready || height - o.h >= MAT));
+const bal = (a, ready) => coins(a, ready).reduce((s, o) => s + o.v, 0n);
+// ---- quote ----
+const pool = () => D && D.pools.find((p) => p.b === (from || to));
+function quote() { const p = pool(), v = U($('amt').value || 0); if (!p) return null; const [rin, rout] = from === p.a ? [BigInt(p.ra), BigInt(p.rb)] : [BigInt(p.rb), BigInt(p.ra)];
+  const out = v > 0n ? K.swapOut(rin, rout, v) : 0n, spot = Number(rout) / Number(rin), impact = v > 0n ? Math.max(0, 1 - Number(out) / Number(v) / (spot * 0.997)) : 0; return { p, v, out, spot, impact, min: out * 99n / 100n }; }
+function paint() {
+  $('fromS').value = from; $('toS').value = to; const q = quote();
+  $('maxB').textContent = 'balance ' + num(w ? bal(from) : 0n); $('toBal').textContent = 'balance ' + num(w ? bal(to) : 0n);
+  if (q) { $('out').value = q.out > 0n ? (Number(q.out) / 1e6).toFixed(6).replace(/\.?0+$/, '') : ''; $('qRate').textContent = `1 ${SYM[from]} = ${q.spot.toLocaleString('en-US', { maximumSignificantDigits: 5 })} ${SYM[to]}`;
+    $('qImp').textContent = (q.impact * 100).toFixed(2) + '%'; $('qMin').textContent = num(q.min, 6) + ' ' + SYM[to]; }
+  const b = $('go'); if (!working) { b.disabled = false; b.textContent = !w ? 'create a wallet to swap' : bal(0) === 0n && !st.outs.length ? 'get 25 TACIT from the faucet' : 'seal & swap'; }
+  $('bals').innerHTML = w ? SYM.map((s, a) => `<span class="tag ${bal(a) > 0n ? 'b' : ''}">${num(bal(a))} ${s}</span>`).join('') + `<a class="tag" href="/wallet">open wallet →</a>` : '';
+}
+function pick(which, a) { a = +a; if (which === 'from') { from = a; if (a !== 0) to = 0; else if (to === 0) to = 1; } else { to = a; if (a !== 0) from = 0; else if (from === 0) from = 1; } paint(); }
+$('fromS').innerHTML = $('toS').innerHTML = SYM.map((s, a) => `<option value="${a}">${s}</option>`).join('');
+$('fromS').onchange = (e) => pick('from', e.target.value); $('toS').onchange = (e) => pick('to', e.target.value); $('amt').oninput = paint;
+$('flip').onclick = () => { [from, to] = [to, from]; $('amt').value = $('out').value; paint(); };
+$('maxB').onclick = () => { if (!w) return; const m = bal(from, true) - (from === 0 ? FEE : 0n); $('amt').value = m > 0n ? (Number(m) / 1e6).toFixed(6) : ''; paint(); };
+// ---- swap ----
+$('go').onclick = async () => { const P = $('prog'), btn = $('go');
+  if (!w) { open(); toast('wallet created in this browser'); return; }
+  if (bal(0) === 0n && !st.outs.length) { const r = await api('/api/faucet', { address: w.address }); if (r.error) return toast(r.error, true); toast('25 TACIT on the way, privately'); P.textContent = 'faucet payment sent · it lands in the next block'; setTimeout(sync, 4500); setTimeout(sync, 9000); return; }
+  const q = quote(); if (!q || !(q.v > 0n)) return toast('enter an amount', true); if (!(q.out > 0n)) return toast('that amount is too small to swap', true);
+  const take = (a, need) => { const got = []; let sum = 0n; for (const o of coins(a, true).sort((x, y) => (x.v > y.v ? -1 : 1))) { if (sum >= need || got.length >= 4) break; got.push(o); sum += o.v; } if (sum < need) throw bal(a) >= need ? `your ${SYM[a]} is still arriving, try after the next block` : `not enough ${SYM[a]}` + (a === 0 && from !== 0 ? ' for the 0.01 fee' : ''); return [a, got, sum - need]; };
+  working = true; btn.disabled = true;
+  try { const parts = from === 0 ? [take(0, q.v + FEE)] : [take(from, q.v), take(0, FEE)], ins = [], outs = [];
+    P.textContent = 'picking 15 decoys for each input…';
+    for (const [a, got, change] of parts) { const d = await api(`/api/decoys?n=${15 * got.length}&asset=${a}&avoid=${got.map((o) => o.g).join(',')}`); if (d.error) throw d.error;
+      got.forEach((o, k) => ins.push({ ...o, a, gidx: o.g, decoys: d.decoys.slice(k * 15, k * 15 + 15) })); if (change > 0n) outs.push({ address: w.address, v: change, a }); }
+    P.textContent = 'building the ring signatures and range proofs…'; await new Promise((z) => setTimeout(z, 30)); const t0 = performance.now();
+    const tx = K.buildTx(ins, outs, FEE, { pool: q.p.id, from, amt: q.v, min: q.min, address: w.address });
+    P.textContent = `sealed in ${((performance.now() - t0) / 1000).toFixed(1)}s · waiting for the block…`; const r = await api('/api/tx', { tx }); if (r.error) throw r.error;
+    let done = null; for (let i = 0; i < 40 && !done; i++) { await new Promise((z) => setTimeout(z, 1500)); const t = await api('/api/tx/' + r.id); if (t.rejected) throw t.error; if (t.h != null) done = t; }
+    P.innerHTML = done ? `swapped · received ${num(done.swap.out, 6)} ${SYM[to]} on a one-time address · <a href="/explorer#/tx/${r.id}" style="text-decoration:underline">${short(r.id, 10)}</a>` : `sent · <a href="/explorer#/tx/${r.id}">${short(r.id, 10)}</a>`;
+    $('amt').value = ''; await sync(); refresh(); setTimeout(sync, 4000);
+  } catch (e) { P.textContent = ''; toast(String(e), true); } working = false; paint(); };
+// ---- pools and the live feed ----
+async function refresh() { try { D = await api('/api/dex'); } catch { return; } if (!D || !D.pools) return;
+  $('sSw').textContent = n(D.swaps); $('sPo').textContent = D.pools.length; $('sVol').textContent = n(Math.round(D.pools.reduce((s, p) => s + Number(p.vol), 0) / 1e6));
+  $('pools').innerHTML = D.pools.map((p) => `<div class="pool"><span><b>${SYM[p.a]} / ${SYM[p.b]}</b><span class="dim">${n(p.swaps)} swaps</span></span><span><span>${SYM[p.a]} in pool</span>${num(p.ra, 0)}</span><span><span>${SYM[p.b]} in pool</span>${num(p.rb, SYM[p.b] === 'tHYPE' ? 2 : 0)}</span><span><span>rate</span>1 ${SYM[p.b]} = ${(Number(p.ra) / Number(p.rb)).toLocaleString('en-US', { maximumSignificantDigits: 5 })} ${SYM[p.a]}</span></div>`).join('') || '<div class="pd dim">the pools open with the next block</div>';
+  $('pendL').textContent = D.pending ? `${D.pending} waiting for the next block` : 'every trader is one of sixteen';
+  $('trades').innerHTML = D.trades.map((t) => `<a class="tr" href="/explorer#/tx/${t.id}"><span class="dim">${ago(t.ts)}</span><span class="a">${num(t.in)} ${SYM[t.from]} <em>→</em> ${num(t.out)} ${SYM[t.to]}</span><span class="dim">trader 1 of 16 · ${short(t.id, 8, 4)}</span></a>`).join('') || '<div class="pd dim">waiting for the first swap</div>';
+  paint(); }
+api('/api/stats').then((s) => { if (s.fee) FEE = BigInt(s.fee); if (s.maturity != null) MAT = s.maturity; }).catch(() => {});
+let seed = null; try { seed = localStorage.getItem('tct_seed'); } catch {} if (seed) open(seed);
+refresh(); setInterval(refresh, 4000); setInterval(sync, 9000);
+</script></body></html>

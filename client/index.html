@@ -49,7 +49,7 @@ section.s{padding:110px 0 0}
  <span class="pill"><span class="dot"></span>TESTNET LIVE · <span id="hh">…</span></span>
  <h1>The chain that<br><span class="g">keeps it to itself.</span></h1>
  <p class="lead">TACIT is a private layer 3 on Elysium, Hyperliquid's layer 2. Every payment hides its sender in a <b style="white-space:nowrap">ring of 16</b>, pays a <b>one-time address</b> and <b>seals its amount</b>. Elysium gets two hashes per batch.</p>
- <div class="cta"><a class="btn pri" href="/wallet">Create a private wallet →</a><a class="btn" href="/explorer">Open the explorer</a><a class="btn" href="/settlement">Verify a batch</a><a class="btn" href="/docs">Read the docs</a></div>
+ <div class="cta"><a class="btn pri" href="/wallet">Create a private wallet →</a><a class="btn" href="/dex">Swap on the private DEX</a><a class="btn" href="/explorer">Open the explorer</a><a class="btn" href="/settlement">Verify a batch</a><a class="btn" href="/docs">Read the docs</a></div>
  <div class="ca" id="cabox" hidden><span class="m" style="font-size:11px;color:var(--dim);letter-spacing:.14em">$TACIT CA</span><code id="ca"></code><button class="btn sm" id="caC">Copy</button></div>
 </div></header>
 
@@ -86,6 +86,22 @@ section.s{padding:110px 0 0}
  <div class="feed">
   <div class="card chainviz"><canvas id="cv"></canvas></div>
   <div class="card" id="blocks"></div>
+ </div>
+</section>
+
+<section class="s wrap" id="dex">
+ <div class="kick">// native dex</div>
+ <h2>A DEX where the pool sees the trade and <span class="g">never the trader.</span></h2>
+ <p class="sub">Swaps are part of the chain, not a contract on top of it. You pay from a ring of 16 and the pool pays a one-time address only your wallet can recognise. The size of the trade is public because a pool has to price it. Who made it is not.</p>
+ <div class="rec">
+  <div class="card" id="dexbox"><div class="qrow"><span>Private swaps</span><b class="good" id="dx_n">—</b></div><div id="dx_p"></div><p class="dim" style="font-size:14px;margin-top:18px">Live on testnet, filled in the next block. <a href="/dex">Open the DEX →</a></p></div>
+  <div class="card">
+   <div class="qrow"><span>Trader</span><b class="good">1 of 16 · ring signature</b></div>
+   <div class="qrow"><span>Where the coins go</span><b class="good">one-time stealth address</b></div>
+   <div class="qrow"><span>Your balance and change</span><b class="good">sealed commitments</b></div>
+   <div class="qrow"><span>Link between two swaps</span><b class="good">none</b></div>
+   <div class="qrow"><span>Trade size</span><b>public to the pool</b></div>
+  </div>
  </div>
 </section>
 
@@ -214,6 +230,8 @@ async function blocks() { let bs; try { bs = await api('/api/blocks?limit=6'); }
   top = bs[0].height; }
 async function stats() { let s, v; try { [s, v] = await Promise.all([api('/api/stats'), api('/api/settlement?n=40')]); } catch { return; } if (!s || s.error) return;
   $('s_h').textContent = n(s.height); $('s_tx').textContent = n(s.privateTxs); $('s_out').textContent = n(s.outputs); $('s_b').textContent = n(s.settlement.posted || s.settlement.sealed); $('hh').textContent = 'block #' + n(s.height);
+  api('/api/dex').then((d) => { if (!d || !d.pools) return; const S = ['TACIT', 'tUSD', 'tHYPE'], f = (v, k) => (Number(v) / 1e6).toLocaleString('en-US', { maximumFractionDigits: k }); $('dx_n').textContent = n(d.swaps);
+    $('dx_p').innerHTML = d.pools.map((p) => `<div class="qrow"><span>${S[p.a]} / ${S[p.b]} pool</span><b>${f(p.ra, 0)} · ${f(p.rb, p.b === 2 ? 2 : 0)}</b></div>`).join('') + (d.trades[0] ? `<div class="qrow"><span>Last swap</span><b class="good">${f(d.trades[0].in, 2)} ${S[d.trades[0].from]} → ${f(d.trades[0].out, 2)} ${S[d.trades[0].to]}</b></div>` : ''); }).catch(() => {});
   if (s.ca) { $('cabox').hidden = false; $('ca').textContent = s.ca; $('caC').onclick = () => copy(s.ca, '$TACIT address'); }
   if (!v || v.error) return; const p = v.batches.find((b) => b.status === 'posted'), b = p || v.batches[0];
   $('tele').innerHTML = b ? [['batch', '#' + b.index + ' · ' + (b.status === 'posted' ? 'posted to Elysium ' + ago(b.postedAt) : 'sealed ' + ago(b.sealedAt))], ['blocks', n(b.from) + ' to ' + n(b.to)], ['blocks root', '0x' + b.blocksRoot], ['state root', '0x' + b.stateRoot]].map(([k, x]) => `<div class="ln"><span>${k}</span><span>${x}</span></div>`).join('') + `<p class="dim" style="font-size:14px;margin-top:18px">This batch added ${n(b.added.outs)} outputs and ${n(b.added.kis)} spends. The chain now holds ${n(s.outputs)} outputs. None of them appears above.</p>`

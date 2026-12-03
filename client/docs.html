@@ -6,7 +6,7 @@
 .doc table{max-width:820px;margin:12px 0 22px;border:1px solid var(--line);border-radius:14px;background:var(--card);border-collapse:separate;border-spacing:0;overflow:hidden}.doc .kv td:last-child{font-family:var(--display);font-size:14.5px;word-break:normal;color:#c3d6d1}
 @media(max-width:860px){.doc{grid-template-columns:1fr}.toc{position:static;columns:2}}</style></head><body>
 <main class="wrap app"><div class="pagehead"><h1>How TACIT <em>works</em></h1><span class="cap">docs</span></div>
-<div class="doc"><aside class="toc"><a href="#what">What it is</a><a href="#tx">A payment</a><a href="#addr">Addresses</a><a href="#seq">The sequencer</a><a href="#settle">Settlement</a><a href="#verify">Check it yourself</a><a href="#api">API</a><a href="#run">Run it</a><a href="#limits">Limits</a></aside>
+<div class="doc"><aside class="toc"><a href="#what">What it is</a><a href="#tx">A payment</a><a href="#addr">Addresses</a><a href="#dex">The DEX</a><a href="#seq">The sequencer</a><a href="#settle">Settlement</a><a href="#verify">Check it yourself</a><a href="#api">API</a><a href="#run">Run it</a><a href="#limits">Limits</a></aside>
 <article>
 <h2 id="what">What it is</h2>
 <p>TACIT is a layer 3: its own chain, with its own blocks, that records a commitment to those blocks on Elysium. Every transaction on it is private. There is no transparent mode and there are no accounts.</p>
@@ -22,6 +22,16 @@
 
 <h2 id="addr">Addresses</h2>
 <p>A TACIT address starts with <code>tct1</code> and encodes two public keys, spend and view, with a checksum. It never appears on the chain. Sharing it lets people pay you; it does not let them see what you received.</p>
+
+<h2 id="dex">The DEX</h2>
+<p>Swaps are a transaction type of the chain itself. There is no contract and no account to trade from. The chain carries three assets, <b>TACIT</b>, <b>tUSD</b> and <b>tHYPE</b>, and two constant-product pools that hold TACIT against each of the other two.</p>
+<table class="kv"><tr><td>Assets</td><td>Every output carries a public asset tag. A ring only holds outputs of one asset, and amounts must balance asset by asset, so one asset can never turn into another outside a pool.</td></tr>
+<tr><td>A swap</td><td>A normal private transaction that also hands a stated amount of one asset to a pool: <code>swap { pool, from, amt, min, P }</code>. The inputs are ring-signed, the change is sealed, and <code>P</code> is a one-time address made the same way as any payment's.</td></tr>
+<tr><td>The fill</td><td>The block fills swaps in order: <code>out = reserveOut · x / (reserveIn + x)</code> with <code>x = amt · 0.997</code>. The pool pays <code>out</code> to <code>P</code>. If the price moved and <code>out</code> is below <code>min</code>, the swap is left out of the block and nothing is spent.</td></tr>
+<tr><td>Public</td><td>The pair, the size of the trade, the pool's holdings. A pool cannot price a trade it cannot see.</td></tr>
+<tr><td>Sealed</td><td>Who traded (1 of 16), where the coins went (a one-time address), what the trader had before and has left, and any link between two swaps by the same wallet.</td></tr>
+<tr><td>Fees</td><td>0.3% of the amount in stays in the pool. The transaction fee is 0.01 TACIT whatever the asset.</td></tr></table>
+<p>The coins a pool pays out are ordinary outputs. They sit in later rings like any other and are spent with the same proofs. The asset tag of every output is part of the state root.</p>
 
 <h2 id="seq">The sequencer</h2>
 <p>One sequencer orders transactions. It checks every proof, makes a block when there is a transaction waiting, and makes one at least every 30 seconds. Each block also issues testnet coin to the faucet, in the open, so the faucet can pay it out privately.</p>
@@ -47,8 +57,9 @@ GET  /api/tx/:id                   one transaction, as the explorer shows it
 GET  /api/rawtx/:id                the full transaction and its ring members
 GET  /api/outputs?from=0&limit=    outputs in order, for wallets to scan
 POST /api/spent    {kis:[…]}       which key images are spent
-GET  /api/decoys?n=15&avoid=       random ring members
-POST /api/tx       {tx}            submit a private transaction
+GET  /api/decoys?n=15&asset=0&avoid= random ring members of one asset
+GET  /api/dex                      assets, pools, the latest swaps
+POST /api/tx       {tx}            submit a private transaction or swap
 POST /api/faucet   {address}       25 TACIT, once an hour
 GET  /api/settlement               contract, batches, the open batch
 GET  /api/settlement/batch/:i      a batch with its hashes, outputs and key images</code></pre>
@@ -61,6 +72,6 @@ npm run test:contracts # forge tests for TacitSettlement</code></pre>
 <p>A node posts batches only when <code>SETTLEMENT_ADDR</code> and <code>SETTLE_KEY</code> are set and the key is the contract's sequencer. Otherwise it seals batches and says so.</p>
 
 <h2 id="limits">Limits</h2>
-<ul><li>One sequencer. Liveness depends on it.</li><li>Elysium records batches; it does not verify what is inside them. Verification is done by anyone replaying the public data.</li><li>No bridge. Testnet TACIT is issued to the faucet, which pays it out privately.</li><li>The node you connect to sees your IP address.</li><li>Transactions are large (about 40 KB for one input and two outputs) because range proofs are not aggregated yet.</li></ul>
+<ul><li>One sequencer. Liveness depends on it.</li><li>Elysium records batches; it does not verify what is inside them. Verification is done by anyone replaying the public data.</li><li>No bridge. Testnet TACIT is issued to the faucet, which pays it out privately.</li><li>The pools are seeded by the network. Adding your own liquidity is not open yet.</li><li>The node you connect to sees your IP address.</li><li>Transactions are large (about 40 KB for one input and two outputs) because range proofs are not aggregated yet.</li></ul>
 </article></div></main>
 <script type="module">import { chrome } from '/common.js'; chrome();</script></body></html>
