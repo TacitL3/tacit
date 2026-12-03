@@ -110,7 +110,7 @@ http.createServer(async (req, res) => {
     if (p === '/healthz') return json(res, 200, { ok: true, started });
     if (p.startsWith('/api/') && !started) return json(res, 503, { error: 'the node is starting' });
     if (p === '/api/stats') return json(res, 200, stats());
-    if (p === '/api/config') return json(res, 200, { site: SITE, ca: TACIT_CA || null, x: process.env.X_URL || '', github: process.env.GITHUB_URL || 'https://github.com/TacitL3/tacit' });
+    if (p === '/api/config') return json(res, 200, { site: SITE, ca: TACIT_CA || null, x: process.env.X_URL || 'https://x.com/TacitL3', github: process.env.GITHUB_URL || 'https://github.com/TacitL3/tacit' });
     if (p === '/api/blocks') { const lim = Math.min(100, +u.searchParams.get('limit') || 15); return json(res, 200, S.blocks.slice(-lim).reverse().map(blockView)); }
     if (p.startsWith('/api/block/')) { const id = decodeURIComponent(p.slice(11)), b = /^\d+$/.test(id) ? blk(+id) : S.blocks.find((x) => x.hash === id); if (!b) return json(res, 404, { error: 'no such block' }); return json(res, 200, { ...blockView(b), tx: b.txs.map(txSummary).filter(Boolean) }); }
     if (p === '/api/txs') { const ids = []; for (let i = S.blocks.length - 1; i >= 0 && ids.length < 20; i--) for (const id of [...S.blocks[i].txs].reverse()) if (!S.txs[id]?.coinbase && ids.length < 20) ids.push(id); return json(res, 200, { mempool: mempool.map((t) => ({ id: K.txhash(t), ins: t.vin.length, outs: t.vout.length, fee: t.fee })), recent: ids.map(txSummary) }); }
