@@ -1,0 +1,66 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Wallet · TACIT</title><link rel="icon" href="/favicon.svg"><meta name="description" content="The TACIT wallet. Keys are made in this browser and never leave it. Send private payments on a layer 3 settled to Elysium.">
+<link rel="stylesheet" href="/style.css">
+<script type="importmap">{"imports":{"@noble/curves/ed25519":"/vendor/curves/esm/ed25519.js","@noble/hashes/sha3":"/vendor/hashes/esm/sha3.js","@noble/hashes/sha512":"/vendor/hashes/esm/sha512.js","@noble/hashes/utils":"/vendor/hashes/esm/utils.js","@noble/hashes/crypto":"/vendor/hashes/esm/crypto.js","@noble/hashes/":"/vendor/hashes/esm/"}}</script>
+<style>.bal{font:700 64px/1 var(--display);letter-spacing:-.04em;font-variant-numeric:tabular-nums}.addr{display:flex;gap:12px;align-items:center;border:1px solid var(--line2);border-radius:10px;padding:12px 14px;cursor:pointer;font:400 12.5px var(--type);background:#040d0b}.addr code{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1}
+.addr:hover{border-color:var(--ac)}.prog{font:400 12.5px var(--type);color:var(--red);min-height:20px;margin-top:12px}.setup{max-width:640px;margin:30px auto;padding:34px}</style></head><body>
+<main class="wrap app"><div class="pagehead"><h1>Your <em>wallet</em></h1><span class="cap">keys stay in this browser</span></div>
+  <div id="setup" class="card setup" hidden><h3 style="font-size:30px">Start a wallet</h3><p class="dim" style="margin:10px 0 22px">Keys are made in this browser and never leave it. Write the seed down: it is the only way to restore the wallet.</p>
+    <button class="btn stamp" id="mk">create wallet</button><label style="margin-top:28px">or restore from a 64-character seed</label><div class="row" style="flex-wrap:nowrap"><input id="seedIn" placeholder="seed" autocomplete="off"><button class="btn" id="rs">restore</button></div></div>
+  <div id="app" hidden>
+    <div class="grid2"><div class="card"><div class="hd"><span>balance</span><span id="sync" class="dim">syncing…</span></div><div class="pd">
+      <div class="bal"><span id="bal">0</span> <span class="dim" style="font:700 14px var(--type);letter-spacing:.1em">TACIT</span></div><div class="dim" id="pend" style="font-size:13px;min-height:20px"></div>
+      <div class="row" style="margin-top:16px"><button class="btn solid" id="drip">faucet · 25 TACIT</button><button class="btn" id="rescan">rescan</button></div></div></div>
+    <div class="card"><div class="hd"><span>receive</span><span>share this address</span></div><div class="pd">
+      <div class="addr" id="a1"><code></code><span class="tag r">copy</span></div>
+      <p class="dim" style="font-size:13.5px;margin-top:12px">Sharing it reveals nothing. Every payment to it lands on a different one-time address that only this wallet can recognise.</p></div></div></div>
+    <div class="card air" style="margin-top:20px"><div class="in"><div class="hd"><span>send privately</span><span id="feeL">fee 0.01 TACIT · ring of 16</span></div><div class="pd">
+      <label style="margin-top:0">to (tct1…)</label><textarea id="to" rows="2" spellcheck="false"></textarea><label>amount</label><div class="row" style="flex-wrap:nowrap"><input id="amt" type="number" min="0" step="0.000001" placeholder="0.0"><button class="btn sm" id="max">max</button><button class="btn stamp" id="send">seal &amp; send</button></div>
+      <div class="prog" id="prog"></div></div></div></div>
+    <div class="card" style="margin-top:20px"><div class="hd"><span>your outputs</span><span>only this wallet can see these</span></div><div class="list" id="outs"></div></div>
+    <div class="card" style="margin-top:20px"><div class="hd"><span>seed</span><span class="red">anyone with this controls the coins</span></div><div class="pd row"><button class="btn sm" id="showSeed">show seed</button><button class="btn sm" id="forget">forget wallet</button><code id="seed" style="word-break:break-all;flex:1;font-size:13px"></code></div></div>
+  </div>
+</main>
+<script type="module">
+import { chrome, $, api, tct, short, toast, copy } from '/common.js'; import * as K from '/rct.js'; chrome();
+let FEE = 10_000n, MAT = 1, w, st, busy = false, height = 0;
+const key = () => 'tct_w_' + w.address.slice(4, 16);
+const load = () => { try { const j = JSON.parse(localStorage.getItem(key())); if (j) return { era: j.era || 0, next: j.next, outs: j.outs.map((o) => ({ ...o, v: BigInt(o.v), mask: BigInt(o.mask), x: BigInt(o.x) })) }; } catch {} return { era: null, next: 0, outs: [] }; };
+const persist = () => { try { localStorage.setItem(key(), JSON.stringify({ era: st.era, next: st.next, outs: st.outs.map((o) => ({ ...o, v: String(o.v), mask: String(o.mask), x: String(o.x) })) })); } catch {} };
+function open(seed) { w = K.wallet(seed); try { localStorage.setItem('tct_seed', w.seed); } catch {} st = load(); $('setup').hidden = true; $('app').hidden = false;
+  $('a1').querySelector('code').textContent = w.address; $('a1').onclick = () => copy(w.address, 'address'); sync(); }
+async function sync() { if (busy || !w) return; busy = true;
+  try { for (;;) { const r = await api('/api/outputs?from=' + st.next + '&limit=1500'); if (r.error) throw r.error; height = r.height;
+      if (st.era !== r.era || st.next > r.total) { st = { era: r.era, next: 0, outs: [] }; continue; }           // the network restarted: scan again from the start
+      for (const o of r.outs) { const m = K.scan(w, o, o.R, o.i); if (m && !st.outs.some((x) => x.g === o.g)) st.outs.push({ g: o.g, P: o.P, C: o.C, h: o.h, txid: o.txid, v: m.v, mask: m.mask, x: m.x, ki: K.keyImage(m.x, o.P) }); }
+      st.next += r.outs.length; $('sync').textContent = `scanned ${st.next.toLocaleString()} of ${r.total.toLocaleString()} outputs`; if (st.next >= r.total) break; await new Promise((z) => setTimeout(z, 0)); }
+    if (st.outs.length) { const { spent } = await api('/api/spent', { kis: st.outs.map((o) => o.ki) }); st.outs.forEach((o, i) => (o.spent = spent[i])); }
+    persist(); render(); $('sync').textContent = `synced · height ${height.toLocaleString()}`;
+  } catch (e) { $('sync').textContent = 'node unreachable, retrying'; } busy = false; }
+const unspent = () => st.outs.filter((o) => !o.spent), spendable = () => unspent().filter((o) => height - o.h >= MAT);
+function render() { const u = unspent(), tot = u.reduce((a, o) => a + o.v, 0n), sp = spendable().reduce((a, o) => a + o.v, 0n); $('bal').textContent = tct(tot);
+  $('pend').textContent = tot > sp ? `${tct(tot - sp)} arriving, spendable after the next block` : st.outs.some((o) => o.spent === 'pool') ? 'a payment is waiting for its block' : '';
+  $('outs').innerHTML = [...st.outs].reverse().map((o) => `<a href="/explorer#/tx/${o.txid}"><span class="${o.spent ? 'dim' : 'h'}">${tct(o.v)}</span><span class="mono-trunc">${o.P}</span><span>${o.spent ? '<span class="tag">spent</span>' : height - o.h < MAT ? '<span class="tag b">arriving</span>' : '<span class="tag g">unspent</span>'}</span></a>`).join('') || '<div class="it dim" style="grid-template-columns:1fr">nothing yet: take a faucet drip</div>'; }
+$('mk').onclick = () => open(); $('rs').onclick = () => { const s = $('seedIn').value.trim(); if (!/^[0-9a-f]{64}$/i.test(s)) return toast('the seed is 64 hex characters', true); open(s.toLowerCase()); };
+$('rescan').onclick = () => { st = { era: null, next: 0, outs: [] }; sync(); };
+$('drip').onclick = async () => { const r = await api('/api/faucet', { address: w.address }); if (r.error) return toast(r.error, true); toast('25 TACIT on the way, privately'); setTimeout(sync, 4500); };
+$('max').onclick = () => { const s = spendable().reduce((a, o) => a + o.v, 0n) - FEE; $('amt').value = s > 0n ? (Number(s) / 1e6).toFixed(6) : ''; };
+$('showSeed').onclick = () => ($('seed').textContent = $('seed').textContent ? '' : w.seed);
+$('forget').onclick = () => { if (!confirm('Forget this wallet on this device? Without the seed the coins are gone.')) return; try { localStorage.removeItem('tct_seed'); localStorage.removeItem(key()); } catch {} location.reload(); };
+$('send').onclick = async () => { const P = $('prog'), btn = $('send');
+  let to; try { K.parseAddress($('to').value); to = $('to').value.trim(); } catch (e) { return toast(String(e), true); }
+  const v = BigInt(Math.round(+$('amt').value * 1e6)); if (!(v > 0n)) return toast('enter an amount', true);
+  const pool = spendable().sort((a, b) => (a.v > b.v ? -1 : 1)), pick = []; let sum = 0n; for (const o of pool) { if (sum >= v + FEE) break; pick.push(o); sum += o.v; }
+  if (sum < v + FEE) return toast('not enough spendable TACIT', true); if (pick.length > 8) return toast('too many small outputs: send a smaller amount first', true);
+  btn.disabled = true;
+  try { P.textContent = 'picking 15 decoys for each input…'; const d = await api('/api/decoys?n=' + 15 * pick.length + '&avoid=' + pick.map((o) => o.g).join(',')); if (d.error) throw d.error;
+    P.textContent = 'building ring signatures and range proofs…'; await new Promise((z) => setTimeout(z, 30)); const t0 = performance.now();
+    const outs = [{ address: to, v }]; if (sum - v - FEE > 0n) outs.push({ address: w.address, v: sum - v - FEE });
+    const tx = K.buildTx(pick.map((o, k) => ({ ...o, gidx: o.g, decoys: d.decoys.slice(k * 15, k * 15 + 15) })), outs, FEE);
+    P.textContent = `sealed in ${((performance.now() - t0) / 1000).toFixed(1)}s, sending…`; const r = await api('/api/tx', { tx }); if (r.error) throw r.error;
+    P.innerHTML = `sent · <a href="/explorer#/tx/${r.id}">${short(r.id, 12)}</a>`; $('to').value = ''; $('amt').value = ''; sync(); setTimeout(sync, 4500);
+  } catch (e) { P.textContent = ''; toast(String(e), true); } btn.disabled = false; };
+api('/api/stats').then((s) => { if (s.fee) FEE = BigInt(s.fee); if (s.maturity != null) MAT = s.maturity; }).catch(() => {});
+let seed = null; try { seed = localStorage.getItem('tct_seed'); } catch {} if (seed) open(seed); else $('setup').hidden = false;
+setInterval(sync, 10000);
+</script></body></html>

@@ -1,0 +1,11 @@
+node_modules
+data.json
+data*.json
+_studio/
+brand/
+.env
+*.bak
+*.tmp
+contracts/out/
+contracts/cache/
+*.dev.json

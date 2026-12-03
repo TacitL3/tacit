@@ -1,0 +1,224 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>TACIT · the private layer 3 on Elysium</title><link rel="icon" href="/favicon.svg">
+<meta name="description" content="TACIT is a private layer 3 that settles to Elysium. Every payment hides its sender in a ring of sixteen, pays a one-time address and seals its amount. Elysium receives two hashes per batch.">
+<meta property="og:title" content="TACIT · the private layer 3 on Elysium"><meta property="og:description" content="Ring of 16, one-time addresses, sealed amounts. Every batch settled on Elysium as two hashes."><meta property="og:image" content="https://tacitl3.xyz/og.png"><meta name="twitter:card" content="summary_large_image">
+<link rel="stylesheet" href="/style.css">
+<style>
+.hero{position:relative;min-height:calc(100vh - 68px);display:flex;align-items:center;overflow:hidden;border-bottom:1px solid var(--line)}
+#net{position:absolute;inset:0;width:100%;height:100%}
+.hero .wrap{position:relative;z-index:2;width:100%;padding-top:40px;padding-bottom:40px}
+.hero h1{font-size:clamp(46px,7.4vw,104px);line-height:.96;letter-spacing:-.035em;max-width:980px;margin:26px 0}
+.hero p.lead{font-size:clamp(17px,1.6vw,21px);color:var(--mu);max-width:640px;line-height:1.55}
+.hero p.lead b{color:var(--tx);font-weight:500}
+.cta{display:flex;gap:12px;margin-top:36px;flex-wrap:wrap}
+.ca{display:flex;align-items:center;gap:12px;margin-top:26px;padding:10px 10px 10px 16px;border:1px solid var(--line2);border-radius:12px;background:rgba(3,11,10,.8);width:fit-content;max-width:100%}
+.ca code{font-size:13px;color:var(--ac2);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.strip{display:grid;grid-template-columns:repeat(5,1fr);border-bottom:1px solid var(--line);background:var(--bg2)}
+.strip>div{padding:26px 28px;border-right:1px solid var(--line)}.strip>div:last-child{border:0}
+.strip .k{font:500 11px var(--type);letter-spacing:.18em;color:var(--dim);text-transform:uppercase}.strip .v{font-size:30px;font-weight:700;margin-top:8px;font-variant-numeric:tabular-nums}
+section.s{padding:110px 0 0}
+.s h2{font-size:clamp(34px,4.4vw,60px);margin-top:16px;max-width:900px}
+.sub{color:var(--mu);font-size:18px;line-height:1.6;max-width:680px;margin-top:20px}
+.duo{display:grid;grid-template-columns:1.1fr 1fr;gap:28px;margin-top:54px}
+.clock{padding:40px}.clock .big{font-size:clamp(54px,7vw,92px);font-weight:700;letter-spacing:-.04em;line-height:1}
+.qrow{display:flex;justify-content:space-between;gap:16px;padding:16px 0;border-bottom:1px solid var(--line);font-size:15px}.qrow:last-child{border:0}.qrow b{font:500 13.5px var(--type);text-align:right}
+.good{color:var(--ok)}
+.feed{display:grid;grid-template-columns:1fr 380px;gap:28px;margin-top:54px}
+.chainviz{height:262px;padding:0}.chainviz canvas{width:100%;height:100%;display:block}
+.blk{display:grid;grid-template-columns:78px 1fr auto;gap:14px;padding:13px 18px;border-bottom:1px solid var(--line);font:400 13px var(--type);align-items:center}
+.blk:last-child{border:0}.blk .h{color:var(--ac2)}.blk .x{color:var(--dim);font-size:12px}.blk:hover{background:rgba(80,210,193,.06)}
+.blk.new{animation:fl 1.4s}
+.rec{margin-top:54px;display:grid;grid-template-columns:1fr 1fr;gap:28px}
+.rec .card{padding:30px 36px}
+.rec .ln{display:grid;grid-template-columns:130px 1fr;gap:14px;padding:14px 0;border-bottom:1px solid var(--line);font-size:14px}.rec .ln:last-child{border:0}.rec .ln span:first-child{font:500 11px var(--type);letter-spacing:.16em;text-transform:uppercase;color:var(--dim);padding-top:3px}.rec .ln span:last-child{font:400 12.5px var(--type);word-break:break-all;color:var(--ac2)}
+.cmp{margin-top:54px;padding:40px}
+.bar{display:grid;grid-template-columns:250px 1fr 130px;gap:18px;align-items:center;padding:12px 0}
+.bar .t{height:30px;border-radius:7px;width:0;transition:width 1.4s cubic-bezier(.2,.8,.2,1)}
+.bar .n{font:400 13px var(--type);text-align:right}
+.three{display:grid;grid-template-columns:repeat(3,1fr);gap:22px;margin-top:54px}
+.three .card{padding:32px}.three .num{font:500 13px var(--type);color:var(--ac)}.three h3{font-size:24px;margin:16px 0 12px;letter-spacing:-.01em;line-height:1.15}.three p{color:var(--mu);line-height:1.6;font-size:15px}
+.three code{display:block;margin-top:18px;font-size:12px;color:var(--ac2);background:#040d0b;border:1px solid var(--line);padding:10px 12px;border-radius:8px;overflow-x:auto;white-space:nowrap}
+.vs{margin-top:54px;overflow-x:auto}.vs table{min-width:680px}.vs td,.vs th{padding:17px 24px}.vs td:first-child{font-weight:600;width:28%}.vs td:nth-child(2){color:var(--mu)}.vs td:nth-child(3){color:var(--ac2)}
+.vals{display:grid;grid-template-columns:repeat(4,1fr);gap:18px;margin-top:54px}
+.val{padding:24px}.val .nm{font-size:20px;font-weight:600;margin-top:14px}.val p{font-size:14px;color:var(--mu);margin-top:8px;line-height:1.55}
+.val.on{border-color:var(--ac);box-shadow:0 0 34px rgba(80,210,193,.2)}
+.final{text-align:center;padding:120px 0 20px}.final h2{margin:16px auto 0}
+@media(max-width:900px){.strip{grid-template-columns:repeat(2,1fr)}.strip>div{border-bottom:1px solid var(--line)}.duo,.feed,.three,.vals,.rec{grid-template-columns:1fr}.bar{grid-template-columns:110px 1fr 70px;gap:10px;font-size:13px}.clock,.cmp,.rec .card{padding:24px}.rec .ln{grid-template-columns:1fr;gap:4px}section.s{padding-top:80px}}
+</style></head><body>
+<header class="hero"><canvas id="net"></canvas><div class="wrap">
+ <span class="pill"><span class="dot"></span>TESTNET LIVE · <span id="hh">…</span></span>
+ <h1>The chain that<br><span class="g">keeps it to itself.</span></h1>
+ <p class="lead">TACIT is a private layer 3 on Elysium, Hyperliquid's layer 2. Every payment hides its sender in a <b style="white-space:nowrap">ring of 16</b>, pays a <b>one-time address</b> and <b>seals its amount</b>. Elysium gets two hashes per batch.</p>
+ <div class="cta"><a class="btn pri" href="/wallet">Create a private wallet →</a><a class="btn" href="/explorer">Open the explorer</a><a class="btn" href="/settlement">Verify a batch</a><a class="btn" href="/docs">Read the docs</a></div>
+ <div class="ca" id="cabox" hidden><span class="m" style="font-size:11px;color:var(--dim);letter-spacing:.14em">$TACIT CA</span><code id="ca"></code><button class="btn sm" id="caC">Copy</button></div>
+</div></header>
+
+<div class="strip">
+ <div><div class="k">Block height</div><div class="v" id="s_h">—</div></div>
+ <div><div class="k">Private payments</div><div class="v g" id="s_tx">—</div></div>
+ <div><div class="k">Sealed outputs</div><div class="v" id="s_out">—</div></div>
+ <div><div class="k">Batches on Elysium</div><div class="v" id="s_b">—</div></div>
+ <div><div class="k">Ring size</div><div class="v">16</div></div>
+</div>
+
+<section class="s wrap" id="compare">
+ <div class="kick">// the leak</div>
+ <h2>Every chain you use today publishes <span class="g">who paid whom.</span></h2>
+ <p class="sub">On a public chain your address, their address, the amount and what you have left are on the record for good. One labelled transfer and your whole history has a name on it.</p>
+ <div class="duo">
+  <div class="card clock"><div class="kick" style="color:var(--dim)">One payment is enough</div><div class="big g" style="margin-top:20px">Read<br>forever.</div><p class="sub" style="font-size:16px">Anyone can follow a public address backwards and forwards for as long as the chain exists. TACIT has no public mode, so there is nothing to follow.</p></div>
+  <div class="card" style="padding:30px 36px">
+   <div class="qrow"><span>Bitcoin</span><b class="bad">sender · receiver · amount</b></div>
+   <div class="qrow"><span>Ethereum</span><b class="bad">sender · receiver · amount</b></div>
+   <div class="qrow"><span>Solana</span><b class="bad">sender · receiver · amount</b></div>
+   <div class="qrow"><span>Hyperliquid</span><b class="bad">sender · receiver · amount</b></div>
+   <div class="qrow"><span>TACIT · sender</span><b class="good">1 of 16 · MLSAG ring</b></div>
+   <div class="qrow"><span>TACIT · receiver</span><b class="good">one-time stealth address</b></div>
+   <div class="qrow"><span>TACIT · amount</span><b class="good">Pedersen commitment</b></div>
+  </div>
+ </div>
+</section>
+
+<section class="s wrap" id="live">
+ <div class="kick">// live</div>
+ <h2>Not a whitepaper. <span class="g">A running chain.</span></h2>
+ <p class="sub">The sequencer makes a block the moment a payment is waiting, and one every 30 seconds otherwise. It checks every ring signature and range proof before a payment gets in, and it still cannot tell who paid whom.</p>
+ <div class="feed">
+  <div class="card chainviz"><canvas id="cv"></canvas></div>
+  <div class="card" id="blocks"></div>
+ </div>
+</section>
+
+<section class="s wrap" id="elysium">
+ <div class="kick">// settlement</div>
+ <h2>A whole batch of payments, settled as <span class="g">two hashes.</span></h2>
+ <p class="sub">Blocks are grouped into batches and every batch is recorded in a contract on Elysium, chained to the one before. This is the entire record. No address and no amount ever reaches it.</p>
+ <div class="rec">
+  <div class="card" id="tele"></div>
+  <div class="card">
+   <div class="qrow"><span>Sender</span><b class="good">not in the record</b></div>
+   <div class="qrow"><span>Receiver</span><b class="good">not in the record</b></div>
+   <div class="qrow"><span>Amount</span><b class="good">not in the record</b></div>
+   <div class="qrow"><span>Balances</span><b class="good">no accounts exist</b></div>
+   <div class="qrow"><span>Funds held by the contract</span><b class="good">0 · no bridge</b></div>
+   <p class="dim" style="font-size:14px;margin-top:18px">A posted batch cannot be edited. <a href="/settlement">Recompute any batch in your browser →</a></p>
+  </div>
+ </div>
+</section>
+
+<section class="s wrap" id="size">
+ <div class="kick">// the cost of privacy</div>
+ <h2>Bigger transactions. <span class="g">Nothing to read.</span></h2>
+ <p class="sub">A private payment carries its own proofs: a ring signature per input and a range proof per output. TACIT blocks and batches are sized for that from the first block.</p>
+ <div class="card cmp">
+  <div class="bar"><span>ETH transfer</span><div class="t" data-w="0.11" style="background:#1d3a35"></div><span class="n">~110 B</span></div>
+  <div class="bar"><span>Solana transfer</span><div class="t" data-w="0.22" style="background:#1d3a35"></div><span class="n">~220 B</span></div>
+  <div class="bar"><span>TACIT ring signature <span style="color:var(--dim)">(16)</span></span><div class="t" data-w="1.1" style="background:linear-gradient(90deg,#97fce4,#50d2c1)"></div><span class="n">~1.1 KB</span></div>
+  <div class="bar"><span>TACIT payment <span style="color:var(--dim)">(1 in, 2 out)</span></span><div class="t" data-w="40" style="background:linear-gradient(90deg,#50d2c1,#1fa391)"></div><span class="n">~40 KB</span></div>
+  <p class="m" style="color:var(--dim);font-size:12px;margin-top:18px">Most of a payment is two 48-bit range proofs. What settles on Elysium for a batch of 20 blocks stays at 64 bytes of hashes.</p>
+ </div>
+</section>
+
+<section class="s wrap" id="sealed">
+ <div class="kick">// how it works</div>
+ <h2>Three proofs, <span class="g">zero public addresses.</span></h2>
+ <div class="three">
+  <div class="card"><div class="num">01</div><h3>Hidden sender</h3><p>Each input is signed by a ring of 16 outputs. One is real, 15 are decoys from the chain. A key image stops the same output being spent twice without pointing at it.</p><code>MLSAG(16) · I = x·Hp(P)</code></div>
+  <div class="card"><div class="num">02</div><h3>One-time receiver</h3><p>The sender derives a fresh address from your <span class="m" style="color:var(--ac2)">tct1</span> address for every payment. Only your view key recognises it, and two payments to you look unrelated.</p><code>P = H(r·B, i)·G + A</code></div>
+  <div class="card"><div class="num">03</div><h3>Sealed amount</h3><p>Amounts are commitments. The chain checks that inputs equal outputs plus the fee, and that nothing is negative, without opening any of them.</p><code>C = x·G + v·H · 48-bit range proof</code></div>
+ </div>
+</section>
+
+<section class="s wrap" id="vs">
+ <div class="kick">// side by side</div>
+ <h2>The same layer 3, with <span class="g">nothing showing.</span></h2>
+ <div class="card vs"><table><thead><tr><th></th><th>A public layer 3</th><th>TACIT</th></tr></thead><tbody>
+  <tr><td>Who paid</td><td>the sender's address, forever</td><td>one of sixteen outputs</td></tr>
+  <tr><td>Who was paid</td><td>the receiver's address, forever</td><td>a one-time address</td></tr>
+  <tr><td>How much</td><td>public</td><td>sealed, proven to balance</td></tr>
+  <tr><td>Your balance</td><td>anyone can look it up</td><td>only your view key can add it up</td></tr>
+  <tr><td>What the sequencer learns</td><td>everything</td><td>that a valid payment happened</td></tr>
+  <tr><td>What settles below</td><td>state others can read</td><td>two hashes per batch</td></tr>
+  <tr><td>Checking it yourself</td><td>run a node</td><td>in your browser, per payment and per batch</td></tr>
+ </tbody></table></div>
+</section>
+
+<section class="s wrap" id="route">
+ <div class="kick">// the route</div>
+ <h2>From your browser <span class="g">to Elysium.</span></h2>
+ <div class="vals">
+  <div class="card val on"><span class="tag f">01</span><div class="nm">Built in your browser</div><p>The wallet makes the ring signature and range proofs itself. Keys never leave the page.</p></div>
+  <div class="card val"><span class="tag">02</span><div class="nm">Ordered, unread</div><p>The sequencer checks the proofs and puts the payment in a block. It cannot forge one or spend your output.</p></div>
+  <div class="card val"><span class="tag">03</span><div class="nm">Sealed into a batch</div><p>20 blocks become one root over the block hashes and one running hash of every output and spend.</p></div>
+  <div class="card val"><span class="tag">04</span><div class="nm">Settled on Elysium</div><p>Both hashes go to the settlement contract, chained to every batch before them. It stores hashes and holds no funds.</p></div>
+ </div>
+</section>
+
+<section class="s wrap" id="fine">
+ <div class="kick">// roadmap</div>
+ <h2>Where TACIT <span class="g">goes next.</span></h2>
+ <div class="vals">
+  <div class="card val on"><span class="tag f">now</span><div class="nm">Testnet</div><p>Private payments, browser wallet, faucet, explorer and in-browser verification of payments and batches.</p></div>
+  <div class="card val"><span class="tag">next</span><div class="nm">Elysium mainnet</div><p>The settlement contract on Elysium mainnet, every batch readable from its RPC.</p></div>
+  <div class="card val"><span class="tag">then</span><div class="nm">Follower nodes</div><p>A node anyone can run that replays the chain and compares each batch with Elysium.</p></div>
+  <div class="card val"><span class="tag">later</span><div class="nm">Smaller proofs</div><p>Aggregated range proofs, so a payment weighs a fraction of what it does today.</p></div>
+ </div>
+</section>
+
+<section class="final wrap">
+ <div class="kick">// $TACIT</div>
+ <h2>Hyperliquid's stack has a private chain now. <span class="g">Use it.</span></h2>
+ <div class="cta" style="justify-content:center"><a class="btn pri" href="/wallet">Get testnet TACIT →</a><a class="btn" href="/docs">How TACIT works</a></div>
+</section>
+
+<script type="module">
+import { chrome, $, api, n, ago, copy } from '/common.js'; chrome();
+const D = Math.min(2, devicePixelRatio || 1), still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+// hero lattice: a hex lattice. When a block lands, a ring of sixteen nodes lights up and one of them is the spender. You can't tell which.
+const net = $('net'), nx = net.getContext('2d'); let NW, NH, pts = [];
+function rs() { NW = net.width = net.clientWidth * D; NH = net.height = net.clientHeight * D; pts = []; const s = 62 * D;
+  for (let y = -1; y < NH / (s * .866) + 2; y++) for (let x = -1; x < NW / s + 2; x++) pts.push({ x: x * s + (y % 2 ? s / 2 : 0), y: y * s * .866, p: Math.random() * 6.28, h: 0 }); }
+addEventListener('resize', rs); rs();
+function drawNet(t) { nx.clearRect(0, 0, NW, NH); const s = 62 * D;
+  for (const a of pts) { a.ox = a.x + Math.sin(t / 1400 + a.p) * 6; a.oy = a.y + Math.cos(t / 1700 + a.p) * 6; a.h *= .972; }
+  nx.lineWidth = D;
+  for (let i = 0; i < pts.length; i++) { const a = pts[i], fade = Math.min(1, Math.max(0, a.ox / NW - .12) * 1.6);
+    for (let j = i + 1; j < Math.min(pts.length, i + 60); j++) { const b = pts[j]; if (Math.hypot(a.x - b.x, a.y - b.y) > s * 1.05) continue;
+      const h = Math.max(a.h, b.h); nx.strokeStyle = `rgba(${80 + h * 71},${210 + h * 42},${193 + h * 35},${(.13 + h * .7) * fade})`; nx.beginPath(); nx.moveTo(a.ox, a.oy); nx.lineTo(b.ox, b.oy); nx.stroke(); }
+    nx.fillStyle = `rgba(${110 + a.h * 124},${230 + a.h * 25},${212 + a.h * 37},${(.4 + a.h) * fade})`; nx.beginPath(); nx.arc(a.ox, a.oy, (1.6 + a.h * 3.4) * D, 0, 7); nx.fill(); }
+  if (!still) requestAnimationFrame(drawNet); }
+requestAnimationFrame(drawNet);
+function ignite() { const c = pts[Math.floor(Math.random() * pts.length)]; if (!c) return; const near = pts.map((p) => [Math.hypot(p.x - c.x, p.y - c.y), p]).sort((a, b) => a[0] - b[0]).slice(0, 16); for (const [, p] of near) p.h = 1; }
+
+// chain viz: blocks slide in as a linked chain; each dot is a private payment
+const cv = $('cv'), cx = cv.getContext('2d'); let chain = [];
+function drawChain() { const W = cv.width = cv.clientWidth * D, H = cv.height = cv.clientHeight * D, d = D; cx.clearRect(0, 0, W, H);
+  const bw = 124 * d, gap = 34 * d, y = H / 2 - 58 * d, now = performance.now();
+  chain.forEach((b, i) => { const k = chain.length - 1 - i, age = Math.min(1, (now - b.at) / 700), x = W - 40 * d - bw - k * (bw + gap) + (1 - age) * 80 * d; if (x < -bw) return;
+    if (i > 0) { cx.strokeStyle = 'rgba(80,210,193,.5)'; cx.lineWidth = 2 * d; cx.beginPath(); cx.moveTo(x - gap, y + 50 * d); cx.lineTo(x, y + 50 * d); cx.stroke(); }
+    cx.globalAlpha = age; cx.fillStyle = k === 0 ? 'rgba(80,210,193,.16)' : 'rgba(80,210,193,.05)'; cx.strokeStyle = k === 0 ? '#50d2c1' : 'rgba(80,210,193,.35)'; cx.lineWidth = 1.5 * d;
+    cx.beginPath(); cx.roundRect(x, y, bw, 100 * d, 12 * d); cx.fill(); cx.stroke();
+    cx.fillStyle = '#eafff9'; cx.font = `600 ${15 * d}px Space Grotesk`; cx.fillText('#' + b.height, x + 14 * d, y + 28 * d);
+    cx.fillStyle = '#8fa8a2'; cx.font = `${11 * d}px JetBrains Mono`; cx.fillText(b.hash.slice(0, 10) + '…', x + 14 * d, y + 50 * d); cx.fillText(b.batch != null && b.batch.index != null ? 'batch ' + b.batch.index : b.outs + ' outputs', x + 14 * d, y + 68 * d);
+    const dots = Math.max(1, Math.min(6, b.private || 0)); for (let s = 0; s < dots; s++) { const on = b.private > 0 && (now - b.at) > 250 + s * 180; cx.fillStyle = on ? '#97fce4' : 'rgba(255,255,255,.12)'; cx.beginPath(); cx.arc(x + 20 * d + s * 16 * d, y + 86 * d, 4.5 * d, 0, 7); cx.fill(); }
+    cx.globalAlpha = 1; });
+  cx.fillStyle = '#526863'; cx.font = `${11 * d}px JetBrains Mono`; cx.fillText('● = private payment, ring signature and range proofs verified', 18 * d, H - 18 * d);
+  if (!still) requestAnimationFrame(drawChain); }
+requestAnimationFrame(drawChain);
+
+const bl = $('blocks'); let top = -1;
+const row = (b, fresh) => `<a href="/explorer#/block/${b.height}" class="blk ${fresh ? 'new' : ''}"><span class="h">#${n(b.height)}</span><span><span class="mono-trunc" style="max-width:150px">${b.hash}</span><br><span class="x">${b.private} private · ${b.outs} outputs</span></span><span class="x">${ago(b.ts)}</span></a>`;
+async function blocks() { let bs; try { bs = await api('/api/blocks?limit=6'); } catch { return; } if (!Array.isArray(bs) || !bs.length) return;
+  const first = top < 0, fresh = bs.filter((b) => b.height > top); bl.innerHTML = bs.map((b) => row(b, !first && b.height > top)).join('');
+  if (first) chain = bs.slice().reverse().map((b) => ({ ...b, at: 0 })); else for (const b of fresh.reverse()) { chain.push({ ...b, at: performance.now() }); if (chain.length > 12) chain.shift(); ignite(); }
+  top = bs[0].height; }
+async function stats() { let s, v; try { [s, v] = await Promise.all([api('/api/stats'), api('/api/settlement?n=40')]); } catch { return; } if (!s || s.error) return;
+  $('s_h').textContent = n(s.height); $('s_tx').textContent = n(s.privateTxs); $('s_out').textContent = n(s.outputs); $('s_b').textContent = n(s.settlement.posted || s.settlement.sealed); $('hh').textContent = 'block #' + n(s.height);
+  if (s.ca) { $('cabox').hidden = false; $('ca').textContent = s.ca; $('caC').onclick = () => copy(s.ca, '$TACIT address'); }
+  if (!v || v.error) return; const p = v.batches.find((b) => b.status === 'posted'), b = p || v.batches[0];
+  $('tele').innerHTML = b ? [['batch', '#' + b.index + ' · ' + (b.status === 'posted' ? 'posted to Elysium ' + ago(b.postedAt) : 'sealed ' + ago(b.sealedAt))], ['blocks', n(b.from) + ' to ' + n(b.to)], ['blocks root', '0x' + b.blocksRoot], ['state root', '0x' + b.stateRoot]].map(([k, x]) => `<div class="ln"><span>${k}</span><span>${x}</span></div>`).join('') + `<p class="dim" style="font-size:14px;margin-top:18px">This batch added ${n(b.added.outs)} outputs and ${n(b.added.kis)} spends. The chain now holds ${n(s.outputs)} outputs. None of them appears above.</p>`
+   : `<div class="ln"><span>batch</span><span>the first one is filling: ${v.open.blocks} of ${v.open.of} blocks</span></div><div class="ln"><span>height</span><span>${n(s.height)}</span></div>`; }
+blocks(); stats(); setInterval(blocks, 3000); setInterval(stats, 5000); if (!still) setInterval(ignite, 5200);
+const io = new IntersectionObserver((es) => es.forEach((e) => { if (e.isIntersecting) e.target.querySelectorAll('.t').forEach((t) => t.style.width = Math.max(1.2, +t.dataset.w / 40 * 100) + '%'); }), { threshold: .3 });
+io.observe(document.querySelector('.cmp'));
+</script></body></html>
